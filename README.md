@@ -46,6 +46,8 @@ Or with [MacPorts](https://www.macports.org/):
 
 Alternatively, refer to the [developer instructions](#developer-instructions) for how to check out and work with the git repository. For further options, including PGP signatures, see the [youtube-dl Download Page](https://ytdl-org.github.io/youtube-dl/download.html).
 
+Quote a URL that contains shell special characters such as `&` or `?` before passing it to youtube-dl. On Unix-like shells, single quotes usually prevent shell interpretation; on Windows Command Prompt, use double quotes. See the [FAQ entry on URLs containing ampersands](#video-url-contains-an-ampersand-and-im-getting-some-strange-output-1-2839-or-v-is-not-recognized-as-an-internal-or-external-command) for examples.
+
 # DESCRIPTION
 **youtube-dl** is a command-line program to download videos from YouTube.com and a few more sites. It requires the Python interpreter, version 2.6, 2.7, or 3.2+, and it is not platform specific. It should work on your Unix box, on Windows or on macOS. It is released to the public domain, which means you can modify it, redistribute it or use it however you like.
 
