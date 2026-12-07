@@ -68,12 +68,12 @@ youtube-dl: youtube_dl/*.py youtube_dl/*/*.py
 	mv zip/youtube_dl/__main__.py zip/
 	cd zip && zip -q "../$@" youtube_dl/*.py youtube_dl/*/*.py __main__.py
 	rm -rf zip
-	[ -n "$(YTDL_PYTHON)" ] && > "$@" echo "#!$(YTDL_PYTHON)" || > "$@" echo "#!/bin/sh\\n\
+	[ -n "$(YTDL_PYTHON)" ] && > "$@" echo "#!$(YTDL_PYTHON)" || > "$@" printf "#!/bin/sh\\n\
 	''':'\\n\
 	python=python3\\n\
 	command -v \"\$$python\" > /dev/null || python=python\\n\
 	exec /usr/bin/env \"\$$python\" \"\$$0\" \"\$$@\"\\n\
-	'''"
+	'''\\n"
 	cat "$@.zip" >> "$@"
 	rm "$@.zip"
 	chmod a+x "$@"
