@@ -2920,12 +2920,7 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
             def process_language(container, base_url, lang_code, query):
                 lang_subs = []
                 for fmt in self._SUBTITLE_FORMATS:
-                    query.update({
-                        'fmt': fmt,
-                        # xosf=1 causes undesirable text position data for vtt, json3 & srv* subtitles
-                        # See: https://github.com/yt-dlp/yt-dlp/issues/13654
-                        'xosf': [],
-                    })
+                    query['fmt'] = fmt
                     lang_subs.append({
                         'ext': fmt,
                         'url': update_url_query(base_url, query),
@@ -2934,26 +2929,77 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
 
             def process_subtitles():
                 subtitles = {}
-                for caption_track in traverse_obj(pctr, (
-                        Ellipsis, 'captionTracks', lambda _, v: (
-                            v.get('baseUrl') and v.get('languageCode')))):
-                    base_url = self._yt_urljoin(caption_track['baseUrl'])
-                    if not base_url:
-                        continue
-                    lang_code = caption_track['languageCode']
-                    if caption_track.get('kind') != 'asr':
+                automatic_captions = {}
+                default_audio_langs = set(
+                    f['language'].lower() for f in formats
+                    if f.get('language_preference') == 10
+                    and isinstance(f.get('language'), compat_str))
+                default_audio_bases = set(
+                    lang.split('-')[0] for lang in default_audio_langs)
+                default_cap_langs = set()
+                for renderer in pctr:
+                    default_audio_idx = int_or_none(renderer.get('defaultAudioTrackIndex'))
+                    if default_audio_idx is not None and default_audio_idx >= 0:
+                        default_cap_idx = traverse_obj(
+                            renderer,
+                            ('audioTracks', default_audio_idx, 'defaultCaptionTrackIndex', T(int_or_none)))
+                        if default_cap_idx is not None and default_cap_idx >= 0:
+                            default_cap_lang = traverse_obj(
+                                renderer,
+                                ('captionTracks', default_cap_idx, 'languageCode', T(txt_or_none)))
+                            if default_cap_lang:
+                                default_cap_langs.add(default_cap_lang.lower())
+                best_asr = None
+                for renderer in reversed(pctr):
+                    default_audio_idx = int_or_none(renderer.get('defaultAudioTrackIndex'))
+                    default_cap_idx = (
+                        traverse_obj(
+                            renderer,
+                            ('audioTracks', default_audio_idx, 'defaultCaptionTrackIndex', T(int_or_none)))
+                        if default_audio_idx is not None and default_audio_idx >= 0 else None)
+                    for idx, caption_track in enumerate(
+                            traverse_obj(renderer, ('captionTracks', T(list))) or ()):
+                        if not isinstance(caption_track, dict):
+                            continue
+                        base_url = self._yt_urljoin(caption_track.get('baseUrl'))
+                        lang_code = txt_or_none(caption_track.get('languageCode'))
+                        if not (base_url and lang_code):
+                            continue
+                        if caption_track.get('kind') != 'asr':
+                            if lang_code not in subtitles:
+                                # xosf=1 causes undesirable text position data for vtt, json3 & srv* subtitles
+                                # See: https://github.com/yt-dlp/yt-dlp/issues/13654
+                                process_language(
+                                    subtitles,
+                                    update_url_query(base_url, {'xosf': []}),
+                                    lang_code, {})
+                            continue
+                        clean_url = None
+                        if lang_code not in automatic_captions:
+                            clean_url = update_url_query(base_url, {'xosf': []})
+                            process_language(
+                                automatic_captions, clean_url, lang_code, {})
+                        lang_lower = lang_code.lower()
+                        score = (
+                            bool(caption_track.get('isTranslatable', True)),
+                            (2 if idx == default_cap_idx or lang_lower in default_cap_langs else 0)
+                            + (2 if lang_lower in default_audio_langs
+                               else 1 if lang_lower.split('-')[0] in default_audio_bases
+                               else 0),
+                        )
+                        if best_asr is None or score > best_asr[0]:
+                            if clean_url is None:
+                                clean_url = update_url_query(base_url, {'xosf': []})
+                            best_asr = (score, clean_url)
+                if best_asr is not None:
+                    for translation_language_code in traverse_obj(pctr, (
+                            Ellipsis, 'translationLanguages', Ellipsis, 'languageCode', T(txt_or_none))) or ():
+                        if translation_language_code in automatic_captions:
+                            continue
                         process_language(
-                            subtitles, base_url, lang_code, {})
-                        continue
-                    automatic_captions = {}
-                    process_language(
-                        automatic_captions, base_url, lang_code, {})
-                    for translation_language in traverse_obj(pctr, (
-                            Ellipsis, 'translationLanguages', lambda _, v: v.get('languageCode'))):
-                        translation_language_code = translation_language['languageCode']
-                        process_language(
-                            automatic_captions, base_url, translation_language_code,
+                            automatic_captions, best_asr[1], translation_language_code,
                             {'tlang': translation_language_code})
+                if automatic_captions:
                     info['automatic_captions'] = automatic_captions
                 info['subtitles'] = subtitles
 
