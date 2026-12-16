@@ -12,10 +12,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from test.helper import gettestcases
 
+from youtube_dl.compat import compat_open as open
 from youtube_dl.extractor import (
     FacebookIE,
     gen_extractors,
     YoutubeIE,
+)
+from youtube_dl.extractor.spotify import (
+    SpotifyIE,
+    SpotifyShowIE,
 )
 
 
@@ -111,6 +116,23 @@ class TestAllURLsMatching(unittest.TestCase):
         # https://github.com/ytdl-org/youtube-dl/issues/2350
         self.assertMatch('http://video.pbs.org/viralplayer/2365173446/', ['pbs'])
         self.assertMatch('http://video.pbs.org/widget/partnerplayer/980042464/', ['pbs'])
+
+    def test_spotify(self):
+        # https://github.com/ytdl-org/youtube-dl/issues/31037
+        self.assertMatch('https://open.spotify.com/episode/4Z7GAJ50bgctf6uclHlWKo', ['spotify'])
+        self.assertMatch('https://open.spotify.com/show/4PM9Ke6l66IRNpottHKV9M', ['spotify:show'])
+        self.assertMatch('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', [])
+        self.assertMatch('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', [])
+        self.assertIn('podcast', SpotifyIE.IE_DESC.lower())
+        self.assertIn('podcast', SpotifyShowIE.IE_DESC.lower())
+        supportedsites_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'docs', 'supportedsites.md')
+        if os.path.exists(supportedsites_path):
+            with open(supportedsites_path, encoding='utf-8') as f:
+                doc = f.read()
+            self.assertIn(' - **spotify**: %s\n' % SpotifyIE.IE_DESC, doc)
+            self.assertIn(' - **spotify:show**: %s\n' % SpotifyShowIE.IE_DESC, doc)
 
     def test_no_duplicated_ie_names(self):
         name_accu = collections.defaultdict(list)

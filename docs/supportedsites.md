@@ -879,8 +879,8 @@
  - **Sport5**
  - **SportBox**
  - **SportDeutschland**
- - **spotify**
- - **spotify:show**
+ - **spotify**: Spotify podcast episodes (music tracks and playlists are not supported)
+ - **spotify:show**: Spotify podcast shows
  - **Spreaker**
  - **SpreakerPage**
  - **SpreakerShow**
