@@ -2927,6 +2927,13 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                     })
                 container[lang_code] = lang_subs
 
+            def default_caption_index(renderer):
+                audio_idx = int_or_none(renderer.get('defaultAudioTrackIndex'))
+                if audio_idx is None or audio_idx < 0:
+                    return None
+                return traverse_obj(renderer, (
+                    'audioTracks', audio_idx, 'defaultCaptionTrackIndex', T(int_or_none)))
+
             def process_subtitles():
                 subtitles = {}
                 automatic_captions = {}
@@ -2938,25 +2945,32 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                     lang.split('-')[0] for lang in default_audio_langs)
                 default_cap_langs = set()
                 for renderer in pctr:
-                    default_audio_idx = int_or_none(renderer.get('defaultAudioTrackIndex'))
-                    if default_audio_idx is not None and default_audio_idx >= 0:
-                        default_cap_idx = traverse_obj(
-                            renderer,
-                            ('audioTracks', default_audio_idx, 'defaultCaptionTrackIndex', T(int_or_none)))
-                        if default_cap_idx is not None and default_cap_idx >= 0:
-                            default_cap_lang = traverse_obj(
-                                renderer,
-                                ('captionTracks', default_cap_idx, 'languageCode', T(txt_or_none)))
-                            if default_cap_lang:
-                                default_cap_langs.add(default_cap_lang.lower())
+                    default_cap_idx = default_caption_index(renderer)
+                    if default_cap_idx is not None and default_cap_idx >= 0:
+                        default_cap_lang = traverse_obj(
+                            renderer, ('captionTracks', default_cap_idx, 'languageCode', T(txt_or_none)))
+                        if default_cap_lang:
+                            default_cap_langs.add(default_cap_lang.lower())
+
+                def translation_priority(caption_track, idx, default_cap_idx, lang_code):
+                    # Prefer translatable tracks. A missing flag allows translation, as before.
+                    # Combine the default caption hint and the audio language match.
+                    # A full language tag is a stronger match than its base language.
+                    lang = lang_code.lower()
+                    caption_priority = 2 if idx == default_cap_idx or lang in default_cap_langs else 0
+                    if lang in default_audio_langs:
+                        audio_priority = 2
+                    elif lang.split('-')[0] in default_audio_bases:
+                        audio_priority = 1
+                    else:
+                        audio_priority = 0
+                    return (bool(caption_track.get('isTranslatable', True)), caption_priority + audio_priority)
+
                 best_asr = None
+                # The API response takes precedence over the webpage response for
+                # duplicate tracks and equally suitable translation sources.
                 for renderer in reversed(pctr):
-                    default_audio_idx = int_or_none(renderer.get('defaultAudioTrackIndex'))
-                    default_cap_idx = (
-                        traverse_obj(
-                            renderer,
-                            ('audioTracks', default_audio_idx, 'defaultCaptionTrackIndex', T(int_or_none)))
-                        if default_audio_idx is not None and default_audio_idx >= 0 else None)
+                    default_cap_idx = default_caption_index(renderer)
                     for idx, caption_track in enumerate(
                             traverse_obj(renderer, ('captionTracks', T(list))) or ()):
                         if not isinstance(caption_track, dict):
@@ -2979,18 +2993,13 @@ class YoutubeIE(YoutubeBaseInfoExtractor):
                             clean_url = update_url_query(base_url, {'xosf': []})
                             process_language(
                                 automatic_captions, clean_url, lang_code, {})
-                        lang_lower = lang_code.lower()
-                        score = (
-                            bool(caption_track.get('isTranslatable', True)),
-                            (2 if idx == default_cap_idx or lang_lower in default_cap_langs else 0)
-                            + (2 if lang_lower in default_audio_langs
-                               else 1 if lang_lower.split('-')[0] in default_audio_bases
-                               else 0),
-                        )
-                        if best_asr is None or score > best_asr[0]:
+                        priority = translation_priority(caption_track, idx, default_cap_idx, lang_code)
+                        if best_asr is None or priority > best_asr[0]:
                             if clean_url is None:
                                 clean_url = update_url_query(base_url, {'xosf': []})
-                            best_asr = (score, clean_url)
+                            best_asr = (priority, clean_url)
+                # Expand translations only for the chosen source. Keep direct captions
+                # and skip translation languages already added from another response.
                 if best_asr is not None:
                     for translation_language_code in traverse_obj(pctr, (
                             Ellipsis, 'translationLanguages', Ellipsis, 'languageCode', T(txt_or_none))) or ():
