@@ -4310,7 +4310,7 @@ def update_url(url, **kwargs):
         url = compat_urllib_parse.urlparse(url)
     query = kwargs.pop('query_update', None)
     if query:
-        qs = compat_parse_qs(url.query)
+        qs = compat_parse_qs(url.query, keep_blank_values=True)
         qs.update(query)
         kwargs['query'] = compat_urllib_parse_urlencode(qs, True)
         kwargs = compat_kwargs(kwargs)
