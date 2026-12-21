@@ -2289,7 +2289,7 @@ def process_communicate_or_kill(p, *args, **kwargs):
 def get_subprocess_encoding():
     if sys.platform == 'win32' and sys.getwindowsversion()[0] >= 5:
         # For subprocess calls, encode with locale encoding
-        # Refer to http://stackoverflow.com/a/9951851/35070
+        # Refer to https://stackoverflow.com/a/9951851/35070
         encoding = preferredencoding()
     else:
         encoding = sys.getfilesystemencoding()
@@ -2691,7 +2691,7 @@ class YoutubeDLHandler(compat_urllib_request.HTTPHandler):
             return _gzip(data)
         except IOError as original_ioerror:
             # There may be junk at the end of the file
-            # See http://stackoverflow.com/q/4928560/35070 for details
+            # See https://stackoverflow.com/q/4928560/35070 for details
             for i in range(1, 1024):
                 try:
                     return _gzip(data[:-i])
@@ -3366,7 +3366,7 @@ def platform_name():
 def _windows_write_string(s, out):
     """ Returns True if the string was written using special methods,
     False if it has yet to be written out."""
-    # Adapted from http://stackoverflow.com/a/3259271/35070
+    # Adapted from https://stackoverflow.com/a/3259271/35070
 
     import ctypes
     import ctypes.wintypes
