@@ -6194,7 +6194,7 @@ def write_xattr(path, key, value):
     except ImportError:
         if compat_os_name == 'nt':
             # Write xattrs to NTFS Alternate Data Streams:
-            # http://en.wikipedia.org/wiki/NTFS#Alternate_data_streams_.28ADS.29
+            # https://en.wikipedia.org/wiki/NTFS#Alternate_data_streams_.28ADS.29
             assert ':' not in key
             assert os.path.exists(path)
 
