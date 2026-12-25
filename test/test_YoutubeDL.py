@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import copy
+import io
 import json
 
 from test.helper import (
@@ -1030,6 +1031,33 @@ class TestYoutubeDL(unittest.TestCase):
         self.assertEqual(out_info['upload_date'], '20210911')
         self.assertTrue(isinstance(out_info['release_date'], compat_str))
         self.assertEqual(out_info['release_date'], '20210930')
+
+    def test_write_thumbnails_filenames(self):
+        class ThumbnailYDL(FakeYDL):
+            def urlopen(self, req):
+                return io.BytesIO(b'')
+
+        def filenames(filename, ids):
+            ydl = ThumbnailYDL({'write_all_thumbnails': True})
+            info = {
+                'id': 'testid',
+                'extractor': 'testex',
+                'ext': 'mp4',
+                'thumbnails': [{'id': i, 'url': TEST_URL + '.jpg'} for i in ids],
+            }
+            ydl._write_thumbnails(info, filename)
+            result = [t['filename'] for t in info['thumbnails']]
+            for fn in result:
+                try_rm(fn)
+            return result
+
+        self.assertEqual(filenames('thumbtest.mp4', ['0']), ['thumbtest.jpg'])
+        self.assertEqual(
+            filenames('thumbtest.mp4', ['0', '1']),
+            ['thumbtest_0.jpg', 'thumbtest_1.jpg'])
+        self.assertEqual(
+            filenames('thumbtest.v1', ['0', '1']),
+            ['thumbtest.v1_0.jpg', 'thumbtest.v1_1.jpg'])
 
 
 class TestYoutubeDLCookies(unittest.TestCase):
