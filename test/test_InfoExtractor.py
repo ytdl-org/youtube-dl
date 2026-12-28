@@ -1307,6 +1307,25 @@ jwplayer("mediaplayer").setup({"abouttext":"Visit Indie DB","aboutlink":"http:\/
                 expect_value(self, formats, expected_formats, None)
                 expect_value(self, subtitles, expected_subtitles, None)
 
+    def test_parse_mpd_formats_escaped_dollar(self):
+        # "$$" in a SegmentTemplate is an escaped "$" (ISO/IEC 23009-1, 5.3.9.4.4)
+        mpd_doc = '''<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT4S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <SegmentTemplate timescale="1" initialization="init$$$RepresentationID$.mp4" media="seg$$$Number$.m4s" duration="2" startNumber="1"/>
+      <Representation id="v1" codecs="avc1.42001f" width="640" height="360" bandwidth="500000"/>
+    </AdaptationSet>
+  </Period>
+</MPD>'''
+        formats, _ = self.ie._parse_mpd_formats_and_subtitles(
+            compat_etree_fromstring(mpd_doc.encode('utf-8')),
+            mpd_url='http://unknown/manifest.mpd')
+        self.assertEqual(len(formats), 1)
+        self.assertEqual(
+            [f['path'] for f in formats[0]['fragments']],
+            ['init$v1.mp4', 'seg$1.m4s', 'seg$2.m4s'])
+
     def test_parse_f4m_formats(self):
         _TEST_CASES = [
             (

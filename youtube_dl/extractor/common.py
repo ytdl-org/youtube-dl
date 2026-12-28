@@ -2506,7 +2506,7 @@ class InfoExtractor(object):
                         t = t.replace('$RepresentationID$', representation_id)
                         t = re.sub(r'\$(%s)\$' % '|'.join(identifiers), r'%(\1)d', t)
                         t = re.sub(r'\$(%s)%%([^$]+)\$' % '|'.join(identifiers), r'%(\1)\2', t)
-                        t.replace('$$', '$')
+                        t = t.replace('$$', '$')
                         return t
 
                     # @initialization is a regular template like @media one
