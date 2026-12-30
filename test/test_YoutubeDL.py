@@ -734,6 +734,74 @@ class TestYoutubeDL(unittest.TestCase):
         self.assertTrue(os.path.exists(filename), '%s doesn\'t exist' % filename)
         os.unlink(filename)
 
+    def test_download_filenames(self):
+        class FilenameYDL(YDL):
+            def process_info(self, info_dict):
+                super(YDL, self).process_info(info_dict)
+
+            def post_process(self, filename, info_dict):
+                self.filenames.append(filename)
+
+        class FakeFD(object):
+            def __init__(self, ydl, params):
+                self.ydl = ydl
+
+            def add_progress_hook(self, ph):
+                pass
+
+            def download(self, filename, info_dict):
+                self.ydl.filenames.append(filename)
+                return True
+
+        class FakeMergerPP(object):
+            available = True
+
+            def __init__(self, ydl):
+                pass
+
+        def get_filenames(title, ext='mp4', format_exts=(), outtmpl='%(title)s.%(ext)s'):
+            """Returns the names of the downloaded file(s), then the final name"""
+            ydl = FilenameYDL({'outtmpl': outtmpl, 'writeinfojson': False})
+            ydl.filenames = []
+            ydl.process_info({
+                'id': '1',
+                'url': TEST_URL,
+                'title': title,
+                'ext': ext,
+                'extractor': 'TEST',
+                'requested_formats': [
+                    {'format_id': e, 'url': TEST_URL, 'ext': e} for e in format_exts],
+            })
+            return ydl.filenames
+
+        ydl_module = sys.modules[YoutubeDL.__module__]
+        originals = ydl_module.get_suitable_downloader, ydl_module.FFmpegMergerPP
+        ydl_module.get_suitable_downloader = lambda info_dict, params: FakeFD
+        ydl_module.FFmpegMergerPP = FakeMergerPP
+        try:
+            self.assertEqual(get_filenames('plain'), ['plain.mp4'] * 2)
+            # the end of a dotted title is not an extension
+            self.assertEqual(get_filenames('Vol. 1'), ['Vol. 1.mp4'] * 2)
+            self.assertEqual(get_filenames('clip.mp4'), ['clip.mp4.mp4'] * 2)
+            self.assertEqual(get_filenames('Vol. 1', ext='ts'), ['Vol. 1.ts'] * 2)
+            self.assertEqual(
+                get_filenames('Vol. 1', format_exts=('mp4', 'm4a')),
+                ['Vol. 1.fmp4.mp4', 'Vol. 1.fm4a.m4a', 'Vol. 1.mp4'])
+            self.assertEqual(
+                get_filenames('Vol. 1', format_exts=('mp4', 'webm')),
+                ['Vol. 1.fmp4.mp4', 'Vol. 1.fwebm.webm', 'Vol. 1.mkv'])
+            self.assertEqual(
+                get_filenames('Vol. 1', ext='ts', format_exts=('ts', 'm4a')),
+                ['Vol. 1.fts.ts', 'Vol. 1.fm4a.m4a', 'Vol. 1.mkv'])
+            # with no %(ext)s in the template, only a media extension is replaced
+            self.assertEqual(get_filenames('Vol. 1', outtmpl='%(title)s'), ['Vol. 1.mp4'] * 2)
+            self.assertEqual(get_filenames('a', outtmpl='%(title)s.flv'), ['a.mp4'] * 2)
+            self.assertEqual(get_filenames('a', outtmpl='%(title)s.FLV'), ['a.mp4'] * 2)
+            # unsafe extensions are still rejected
+            self.assertRaises(Exception, get_filenames, 'Vol. 1', ext='exe')
+        finally:
+            ydl_module.get_suitable_downloader, ydl_module.FFmpegMergerPP = originals
+
     def test_match_filter(self):
         class FilterYDL(YDL):
             def __init__(self, *args, **kwargs):
