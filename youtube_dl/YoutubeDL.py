@@ -76,6 +76,7 @@ from .utils import (
     int_or_none,
     ISO3166Utils,
     join_nonempty,
+    KNOWN_EXTENSIONS,
     locked_file,
     LazyList,
     make_HTTPS_handler,
@@ -2107,12 +2108,13 @@ class YoutubeDL(object):
                 def correct_ext(filename, ext):
                     if filename == '-':
                         return filename
-                    f_name, f_real_ext = os.path.splitext(filename)
-                    f_real_ext = f_real_ext[1:]
-                    filename_wo_ext = f_name if f_real_ext in exts else filename
+                    f_real_ext = os.path.splitext(filename)[1][1:]
                     if ext is None:
                         ext = f_real_ext or None
-                    return replace_extension(filename_wo_ext, ext)
+                    # only replace a media extension, not the end of a dotted title
+                    if f_real_ext not in exts and f_real_ext.lower() not in KNOWN_EXTENSIONS:
+                        f_real_ext = ext
+                    return replace_extension(filename, ext, f_real_ext)
 
                 requested_formats = info_dict.get('requested_formats') or []
                 exts = [info_dict['ext']]
